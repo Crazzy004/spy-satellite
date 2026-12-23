@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#009FE3">
+  <meta name="description" content="Spy Satellite — a Doraemon-inspired gadget web app to scan any neighborhood for live events on District and Luma, restaurants, games, and public friend explorations.">
+  <title>Spy Satellite — Explore What's Happening Nearby</title>
+
+  <link rel="icon" type="image/png" href="assets/spy-satellite-logo.png">
+
+  <!-- Fonts: Fredoka for playful 22nd-century gadget display, Plus Jakarta Sans for crisp UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Leaflet Interactive Map (Street + Esri World Imagery Satellite tiles) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Top Gadget Header with prominent Spy & Satellite title -->
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <a href="#explore" class="brand" id="brandHome" aria-label="Spy Satellite home">
+        <img src="assets/spy-satellite-logo.png" alt="Spy Satellite emblem" class="brand-logo" width="52" height="34">
+        <h1 class="brand-title">
+          <span class="title-spy">Spy</span>
+          <span class="title-bell" aria-hidden="true"></span>
+          <span class="title-satellite">Satellite</span>
+        </h1>
+      </a>
+
+      <!-- Desktop primary navigation -->
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        <button class="nav-tab is-active" type="button" data-view="explore" id="navExploreDesktop">Explore</button>
+        <button class="nav-tab" type="button" data-view="explorers" id="navExplorersDesktop">Explorers</button>
+        <button class="nav-tab" type="button" data-view="mylog" id="navMyLogDesktop">My Log</button>
+      </nav>
+
+      <!-- Account / Privacy Trigger -->
+      <div class="topbar-actions">
+        <button class="account-btn" type="button" id="accountBtn" aria-label="Account and login">
+          <span class="account-avatar" id="accountAvatar" aria-hidden="true">?</span>
+          <span class="account-meta">
+            <span class="account-name" id="accountName">Sign in</span>
+            <span class="account-privacy" id="accountPrivacyLabel">Guest mode</span>
+          </span>
+        </button>
+      </div>
+    </div>
+    <!-- Signature Doraemon collar accent bar -->
+    <div class="collar-stripe" aria-hidden="true"></div>
+  </header>
+
+  <main class="app-main" id="appMain">
+    <!-- ==================== EXPLORE VIEW ==================== -->
+    <section class="view is-active" id="view-explore" aria-label="Explore area">
+      <!-- Search & Gadget Control Strip -->
+      <div class="search-panel">
+        <form class="search-form" id="searchForm" autocomplete="off">
+          <div class="search-input-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+            </svg>
+            <input
+              type="search"
+              id="placeInput"
+              class="search-input"
+              placeholder="Search any city or neighborhood (e.g. Bengaluru, Tokyo, Indiranagar)"
+              aria-label="Enter a place to explore"
+              required
+            >
+            <button type="button" class="locate-btn" id="locateBtn" title="Use my current location" aria-label="Use my current location">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+              </svg>
+            </button>
+          </div>
+          <button type="submit" class="btn-primary launch-btn" id="launchBtn">
+            <span class="launch-btn-text">Launch Scan</span>
+          </button>
+        </form>
+
+        <!-- Quick Jump Places + Category Filters -->
+        <div class="filter-bar">
+          <div class="category-chips" role="group" aria-label="Filter what to show on map">
+            <button type="button" class="chip is-active" data-category="all" id="catAll">All</button>
+            <button type="button" class="chip" data-category="events" id="catEvents">
+              <span class="chip-dot dot-events" aria-hidden="true"></span>Events
+            </button>
+            <button type="button" class="chip" data-category="restaurants" id="catRestaurants">
+              <span class="chip-dot dot-restaurants" aria-hidden="true"></span>Restaurants
+            </button>
+            <button type="button" class="chip" data-category="games" id="catGames">
+              <span class="chip-dot dot-games" aria-hidden="true"></span>Games &amp; Fun
+            </button>
+            <button type="button" class="chip" data-category="sights" id="catSights">
+              <span class="chip-dot dot-sights" aria-hidden="true"></span>Sights
+            </button>
+          </div>
+
+          <div class="quick-places" aria-label="Popular places">
+            <span class="quick-label">Jump:</span>
+            <button type="button" class="quick-pill" data-place="Bengaluru">Bengaluru</button>
+            <button type="button" class="quick-pill" data-place="Mumbai">Mumbai</button>
+            <button type="button" class="quick-pill" data-place="Tokyo">Tokyo</button>
+            <button type="button" class="quick-pill" data-place="London">London</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Explore Split Workspace: Map + Live Feed -->
+      <div class="explore-grid">
+        <!-- Map Column -->
+        <div class="map-column">
+          <div class="map-card">
+            <div class="map-toolbar">
+              <div class="map-place-meta">
+                <span class="map-place-name" id="activePlaceName">Bengaluru, India</span>
+                <span class="map-coords" id="activePlaceCoords">12.9716° N, 77.5946° E</span>
+              </div>
+              <div class="map-layer-toggle" role="group" aria-label="Map view style">
+                <button type="button" class="layer-btn is-active" data-layer="satellite" id="layerSatellite">Satellite</button>
+                <button type="button" class="layer-btn" data-layer="street" id="layerStreet">Street</button>
+              </div>
+            </div>
+
+            <div class="map-viewport">
+              <div id="exploreMap" class="leaflet-host" aria-label="Interactive area map"></div>
+
+              <!-- Satellite Scan Sweep Overlay (plays briefly on Launch Scan) -->
+              <div class="scan-overlay" id="scanOverlay" aria-hidden="true">
+                <div class="scan-ring"></div>
+                <div class="scan-beam"></div>
+                <div class="scan-status" id="scanStatusText">Positioning Spy Satellite...</div>
+              </div>
+
+              <!-- Subtle Map Fallback Banner (only shown if offline / tile error) -->
+              <div class="map-offline-note" id="mapOfflineNote" hidden>
+                Satellite imagery tiles are unreachable offline. Place pins and local lists still work.
+              </div>
+            </div>
+
+            <!-- Live External Services Strip (District, Luma, Zomato, BookMyShow, Google Maps) -->
+            <div class="services-strip" aria-label="Open live listings on partner services">
+              <span class="services-label">Open live feed:</span>
+              <div class="services-links" id="serviceLinks"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Results Column -->
+        <div class="results-column">
+          <div class="results-header">
+            <div>
+              <h2 class="section-heading" id="resultsHeading">What's Happening</h2>
+              <p class="results-subtitle" id="resultsSubtitle">Showing live and curated spots in Bengaluru</p>
+            </div>
+            <button type="button" class="btn-secondary btn-sm" id="addSpotFromExploreBtn">+ Log a Spot</button>
+          </div>
+
+          <div class="results-list" id="resultsList" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== EXPLORERS / SOCIAL VIEW ==================== -->
+    <section class="view" id="view-explorers" aria-label="Connect with explorers">
+      <div class="page-head">
+        <div>
+          <h2 class="page-title">Fellow Explorers</h2>
+          <p class="page-subtitle">Connect with friends to see places they've logged. Private profiles stay locked behind the Bell Shield.</p>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" id="openPrivacyFromExplorers">My Privacy</button>
+      </div>
+
+      <div class="explorers-controls">
+        <div class="search-input-wrap explorers-search">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+          </svg>
+          <input type="search" id="explorerSearchInput" class="search-input" placeholder="Search explorers by name or @handle" aria-label="Search explorers">
+        </div>
+        <div class="segmented-tabs" role="group" aria-label="Filter explorers">
+          <button type="button" class="seg-btn is-active" data-efilter="all" id="efilterAll">All</button>
+          <button type="button" class="seg-btn" data-efilter="connected" id="efilterConnected">Connected</button>
+          <button type="button" class="seg-btn" data-efilter="public" id="efilterPublic">Public Only</button>
+        </div>
+      </div>
+
+      <div class="explorers-grid" id="explorersGrid"></div>
+    </section>
+
+    <!-- ==================== MY LOG VIEW ==================== -->
+    <section class="view" id="view-mylog" aria-label="My exploration log">
+      <div class="page-head">
+        <div>
+          <h2 class="page-title">My Exploration Log</h2>
+          <p class="page-subtitle" id="myLogSubtitle">Keep track of the places you've discovered with your Spy Satellite.</p>
+        </div>
+        <button type="button" class="btn-primary btn-sm" id="addSpotFromLogBtn">+ Log New Spot</button>
+      </div>
+
+      <div id="myLogBody"></div>
+    </section>
+  </main>
+
+  <!-- Sticky Mobile Bottom Navigation (visible on phones) -->
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <button type="button" class="mobile-nav-btn is-active" data-view="explore" id="navExploreMobile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <polygon points="10 14 12 7 14 14 10 14"></polygon>
+      </svg>
+      <span>Explore</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="explorers" id="navExplorersMobile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+      </svg>
+      <span>Explorers</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="mylog" id="navMyLogMobile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"></path>
+        <circle cx="12" cy="11" r="2.5"></circle>
+      </svg>
+      <span>My Log</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" id="navAccountMobile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+      </svg>
+      <span>Privacy</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Auth Modal (Login / Sign Up) -->
+  <div class="modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle" hidden>
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close="authModal" aria-label="Close login modal">&times;</button>
+      <div class="modal-brand-head">
+        <img src="assets/spy-satellite-logo.png" alt="" class="modal-emblem" width="60" height="39">
+        <h2 class="modal-title" id="authModalTitle">Join Spy Satellite</h2>
+        <p class="modal-subtitle">Log places you explore and connect with friends—with privacy set your way.</p>
+      </div>
+
+      <div class="auth-switch" role="tablist">
+        <button type="button" class="auth-tab is-active" role="tab" aria-selected="true" id="tabLogin">Sign In</button>
+        <button type="button" class="auth-tab" role="tab" aria-selected="false" id="tabSignup">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="stack-form">
+        <label class="field">
+          <span class="field-label">Explorer Handle or Email</span>
+          <input type="text" id="loginIdentifier" class="text-input" placeholder="@nobita or nobita@dora.app" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Password</span>
+          <input type="password" id="loginPassword" class="text-input" placeholder="Enter password" required>
+        </label>
+        <p class="form-error" id="loginError" role="alert" hidden></p>
+        <button type="submit" class="btn-primary btn-block">Sign In</button>
+      </form>
+
+      <!-- Signup Form -->
+      <form id="signupForm" class="stack-form" hidden>
+        <label class="field">
+          <span class="field-label">Display Name</span>
+          <input type="text" id="signupName" class="text-input" placeholder="e.g. Aarav Sharma" maxlength="40" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Handle</span>
+          <input type="text" id="signupHandle" class="text-input" placeholder="e.g. aarav_explores" pattern="[a-zA-Z0-9_]{3,20}" title="3-20 letters, numbers, or underscores" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Password</span>
+          <input type="password" id="signupPassword" class="text-input" placeholder="At least 6 characters" minlength="6" required>
+        </label>
+
+        <!-- Privacy-by-Default Choice at Signup -->
+        <fieldset class="privacy-choice-box">
+          <legend class="field-label">Profile Privacy (you can change anytime)</legend>
+          <label class="radio-option">
+            <input type="radio" name="signupPrivacy" value="private" checked>
+            <span>
+              <strong>Private (Recommended)</strong>
+              <small>Only you can see the places you explore.</small>
+            </span>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="signupPrivacy" value="public">
+            <span>
+              <strong>Public</strong>
+              <small>Other explorers on Spy Satellite can view your explored places.</small>
+            </span>
+          </label>
+        </fieldset>
+
+        <p class="form-error" id="signupError" role="alert" hidden></p>
+        <button type="submit" class="btn-primary btn-block">Create Explorer Account</button>
+      </form>
+
+      <!-- Instant Demo Account Bar -->
+      <div class="demo-box">
+        <span class="demo-title">Try instantly with a demo explorer (password: <code>dora22</code>):</span>
+        <div class="demo-buttons">
+          <button type="button" class="demo-chip" data-demo="nobita">Nobita (Public)</button>
+          <button type="button" class="demo-chip" data-demo="suneo">Suneo (Private)</button>
+          <button type="button" class="demo-chip" data-demo="shizuka">Shizuka (Public)</button>
+        </div>
+        <p class="storage-note">Demo note: accounts &amp; privacy flags are stored locally in this browser using <code>localStorage</code> with SHA-256 hashed passwords.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account & Privacy Settings Modal -->
+  <div class="modal-backdrop" id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle" hidden>
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close="accountModal" aria-label="Close privacy settings">&times;</button>
+      <div class="modal-header-row">
+        <img src="assets/privacy-bell.png" alt="Privacy Bell Shield" class="modal-bell-img" width="64" height="70">
+        <div>
+          <h2 class="modal-title" id="accountModalTitle">Account &amp; Privacy</h2>
+          <p class="modal-subtitle" id="settingsUserHandle">@explorer</p>
+        </div>
+      </div>
+
+      <div class="privacy-panel">
+        <div class="privacy-status-row">
+          <div>
+            <strong id="privacyCurrentHeading">Profile is Private</strong>
+            <p class="privacy-desc" id="privacyCurrentDesc">Only you can see your explored places, notes, and timestamps.</p>
+          </div>
+          <button type="button" class="switch" id="privacyToggleBtn" role="switch" aria-checked="false" aria-label="Toggle public profile">
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+
+        <ul class="privacy-matrix" id="privacyMatrix">
+          <li id="matrixSpots"></li>
+          <li id="matrixNotes"></li>
+          <li id="matrixProfile"></li>
+        </ul>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="hideNotesToggle">
+          <span>Hide personal notes from others even when my profile is Public</span>
+        </label>
+      </div>
+
+      <div class="settings-actions">
+        <button type="button" class="btn-secondary" id="clearLogBtn">Clear My Log</button>
+        <button type="button" class="btn-danger-outline" id="logoutBtn">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Going Public Modal (prevents accidental exposure) -->
+  <div class="modal-backdrop" id="confirmPublicModal" role="dialog" aria-modal="true" aria-labelledby="confirmPublicTitle" hidden>
+    <div class="modal-card modal-sm">
+      <button type="button" class="modal-close" data-close="confirmPublicModal" aria-label="Close confirmation">&times;</button>
+      <h2 class="modal-title" id="confirmPublicTitle">Make your profile Public?</h2>
+      <p class="modal-subtitle">When your profile is Public, other explorers on Spy Satellite will be able to see the places you've logged, their map pins, and (unless hidden) your notes. You can switch back to Private at any time.</p>
+      <div class="modal-btn-row">
+        <button type="button" class="btn-secondary" data-close="confirmPublicModal">Keep Private</button>
+        <button type="button" class="btn-primary" id="confirmGoPublicBtn">Yes, Make Public</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log Explored Spot Modal -->
+  <div class="modal-backdrop" id="spotModal" role="dialog" aria-modal="true" aria-labelledby="spotModalTitle" hidden>
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close="spotModal" aria-label="Close log spot form">&times;</button>
+      <h2 class="modal-title" id="spotModalTitle">Log an Explored Spot</h2>
+      <p class="modal-subtitle" id="spotPrivacyReminder">Saved to your Exploration Log.</p>
+      <form id="spotForm" class="stack-form">
+        <label class="field">
+          <span class="field-label">Place / Spot Name</span>
+          <input type="text" id="spotName" class="text-input" placeholder="e.g. Third Wave Coffee Roasters" maxlength="80" required>
+        </label>
+        <div class="form-row-2">
+          <label class="field">
+            <span class="field-label">City / Area</span>
+            <input type="text" id="spotCity" class="text-input" placeholder="e.g. Indiranagar, Bengaluru" maxlength="60" required>
+          </label>
+          <label class="field">
+            <span class="field-label">Category</span>
+            <select id="spotCategory" class="text-input">
+              <option value="events">Events</option>
+              <option value="restaurants">Restaurants</option>
+              <option value="games">Games &amp; Fun</option>
+              <option value="sights">Sights</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">Quick Note (optional)</span>
+          <textarea id="spotNote" class="text-input" rows="2" maxlength="200" placeholder="What made this spot worth exploring?"></textarea>
+        </label>
+        <input type="hidden" id="spotLat">
+        <input type="hidden" id="spotLng">
+        <div class="modal-btn-row">
+          <button type="button" class="btn-secondary" data-close="spotModal">Cancel</button>
+          <button type="submit" class="btn-primary">Save to Log</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Explorer Profile Detail Modal -->
+  <div class="modal-backdrop" id="explorerModal" role="dialog" aria-modal="true" aria-labelledby="explorerModalName" hidden>
+    <div class="modal-card modal-lg">
+      <button type="button" class="modal-close" data-close="explorerModal" aria-label="Close explorer profile">&times;</button>
+      <div id="explorerModalContent"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-region" id="toastRegion" role="status" aria-live="polite"></div>
+
+  <!-- Scripts: Leaflet + modular plain JS files -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="data.js"></script>
+  <script src="services.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
